@@ -142,13 +142,13 @@ class SaveTreesTest(absltest.TestCase):
     self.assertEqual(
       ids,
       [
-        TREES.full_id(TREES.machine_tending),
-        TREES.full_id(TREES.open_cnc_door),
-        TREES.full_id(TREES.close_cnc_door),
-        TREES.full_id(TREES.open_vise),
-        TREES.full_id(TREES.close_vise),
-        TREES.full_id(TREES.open_gripper),
-        TREES.full_id(TREES.close_gripper),
+        TREES.machine_tending.id,
+        TREES.open_cnc_door.id,
+        TREES.close_cnc_door.id,
+        TREES.open_vise.id,
+        TREES.close_vise.id,
+        TREES.open_gripper.id,
+        TREES.close_gripper.id,
       ],
     )
     tending_fn.assert_called_once_with(
@@ -175,16 +175,16 @@ class SaveTreesTest(absltest.TestCase):
     self.assertEqual(
       ids,
       [
-        TREES.full_id(TREES.machine_tending),
-        TREES.full_id(TREES.open_gripper),
-        TREES.full_id(TREES.close_gripper),
+        TREES.machine_tending.id,
+        TREES.open_gripper.id,
+        TREES.close_gripper.id,
       ],
     )
     machine_cls.assert_not_called()
 
   def test_deploy_trees_deletes_existing_before_saving(self):
-    existing_id = TREES.full_id(TREES.open_cnc_door)
-    new_id = TREES.full_id(TREES.open_gripper)
+    existing_id = TREES.open_cnc_door.id
+    new_id = TREES.open_gripper.id
     fake_processes = _FakeProcesses(initial_ids=(existing_id,))
     solution = mock.MagicMock()
     solution.processes = fake_processes
@@ -220,7 +220,7 @@ class SaveTreesTest(absltest.TestCase):
   @mock.patch("tools.trees.save_trees.build_trees")
   @mock.patch("tools.trees.save_trees.deployments.connect")
   def test_main_connects_builds_and_deploys(self, mock_connect, mock_build):
-    tending_id = TREES.full_id(TREES.machine_tending)
+    tending_id = TREES.machine_tending.id
     fake_processes = _FakeProcesses(initial_ids=(tending_id,))
     mock_connect.return_value.processes = fake_processes
 

@@ -28,6 +28,8 @@ from src.hardware.machine import DioCncMachine
 from src.main import build_tending_tree
 from src.utils.world_utils import find_file
 
+_PACKAGE = "ai.intrinsic.omts"
+
 
 @dataclasses.dataclass(frozen=True)
 class TreeSpec:
@@ -37,27 +39,37 @@ class TreeSpec:
   name: str
 
 
+def _spec(name_suffix: str, display_name: str) -> TreeSpec:
+  return TreeSpec(id=f"{_PACKAGE}.{name_suffix}", name=display_name)
+
+
 @dataclasses.dataclass(frozen=True)
 class TreesConfig:
   """Process Asset metadata and tree specs for saved OMTS Behavior Trees."""
 
-  package: str = "ai.intrinsic.omts"
+  package: str = _PACKAGE
   vendor: str = "Intrinsic"
-  machine_tending: TreeSpec = TreeSpec(
-    id="machine_tending", name="OMTS Machine Tending Master Cycle"
+  machine_tending: TreeSpec = _spec(
+    "machine_tending", "OMTS Machine Tending Master Cycle"
   )
-  open_cnc_door: TreeSpec = TreeSpec(id="open_cnc_door", name="Open CNC Door")
-  close_cnc_door: TreeSpec = TreeSpec(
-    id="close_cnc_door", name="Close CNC Door"
-  )
-  open_vise: TreeSpec = TreeSpec(id="open_vise", name="Open Vise")
-  close_vise: TreeSpec = TreeSpec(id="close_vise", name="Close Vise")
-  open_gripper: TreeSpec = TreeSpec(id="open_gripper", name="Open Gripper")
-  close_gripper: TreeSpec = TreeSpec(id="close_gripper", name="Close Gripper")
+  open_cnc_door: TreeSpec = _spec("open_cnc_door", "Open CNC Door")
+  close_cnc_door: TreeSpec = _spec("close_cnc_door", "Close CNC Door")
+  open_vise: TreeSpec = _spec("open_vise", "Open Vise")
+  close_vise: TreeSpec = _spec("close_vise", "Close Vise")
+  open_gripper: TreeSpec = _spec("open_gripper", "Open Gripper")
+  close_gripper: TreeSpec = _spec("close_gripper", "Close Gripper")
 
-  def full_id(self, spec: TreeSpec) -> str:
-    """Returns the full Process Asset ID (`<package>.<spec.id>`)."""
-    return f"{self.package}.{spec.id}"
+  def specs(self) -> tuple[TreeSpec, ...]:
+    """Returns all configured tree specs."""
+    return tuple(
+      value
+      for field in dataclasses.fields(self)
+      if isinstance((value := getattr(self, field.name)), TreeSpec)
+    )
+
+  def all_ids(self) -> tuple[str, ...]:
+    """Returns the full Process Asset IDs for all configured trees."""
+    return tuple(spec.id for spec in self.specs())
 
 
 # Shared single source of truth for Process Asset IDs and display names.
@@ -69,7 +81,7 @@ def _make_tree(
 ) -> bt.BehaviorTree:
   tree = bt.BehaviorTree(name=spec.name, root=root)
   tree.set_asset_metadata(
-    id=trees_config.full_id(spec),
+    id=spec.id,
     vendor=trees_config.vendor,
     subprocess=False,
   )
@@ -91,7 +103,7 @@ def build_trees(
     grasp_planner_override=grasp_planner_override,
   )
   tending.set_asset_metadata(
-    id=trees_cfg.full_id(trees_cfg.machine_tending),
+    id=trees_cfg.machine_tending.id,
     vendor=trees_cfg.vendor,
     subprocess=False,
   )
