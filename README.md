@@ -300,6 +300,9 @@ instead to make the choice permanent for a cell. The `grasp.moveit_*` config
 fields (planning group, candidate surfaces, retract distance, timeout) only
 apply to the `moveit` backend.
 
+To save the tending tree and standalone actuation trees as Process Assets
+without executing them, use [`//tools/trees:omts_save_trees`](tools/trees/README.md).
+
 ### 5. Testing and developer tools
 
 #### Unit tests

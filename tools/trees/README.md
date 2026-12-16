@@ -1,26 +1,42 @@
 # Behavior Tree Deployment (`tools/trees/`)
 
-Builds OMTS Behavior Trees (the main tending cycle plus standalone gripper and
-CNC actuation trees) and saves them onto a running solution as Process Assets
-via `solution.processes.save()`.
+`//tools/trees:omts_save_trees` builds OMTS Behavior Trees and saves them onto
+a running solution as Process Assets via `solution.processes.save()`. It does
+not execute the trees.
 
-Tree IDs and display names are defined in `save_trees.TREES`
-(`tools/trees/save_trees.py`).
+Use the fully qualified Process Asset IDs when looking up saved trees:
+
+- Tending cycle: `ai.intrinsic.omts.machine_tending`
+- Gripper: `ai.intrinsic.omts.open_gripper`, `ai.intrinsic.omts.close_gripper`
+- CNC door: `ai.intrinsic.omts.open_cnc_door`, `ai.intrinsic.omts.close_cnc_door`
+- Vise: `ai.intrinsic.omts.open_vise`, `ai.intrinsic.omts.close_vise`
+
+The tool always saves the tending and gripper trees. It saves the CNC door and
+vise trees only if the cell config includes a `machine` section. IDs and
+display names are defined in `TREES` in [`save_trees.py`](save_trees.py).
 
 ## Usage
 
+Use the config that matches the running solution. The default address is
+`localhost:17080`; pass `--address` to override it.
+
 ```bash
-# Deploy all trees supported by the default OMTS CNC cell
-# (machine_tending, open_cnc_door, close_cnc_door, open_vise, close_vise,
-# open_gripper, close_gripper):
+# Save all trees for the default OMTS CNC cell:
 bazel run //tools/trees:omts_save_trees
 
-# Deploy for Lab BB-01 (no CNC machine: machine_tending + open/close_gripper):
+# Save the tending and gripper trees for Lab BB-01:
 bazel run //tools/trees:omts_save_trees -- --config=configs/lab_bb_01/app_config.yaml
 
-# Override tending-tree parameters:
-bazel run //tools/trees:omts_save_trees -- --grasp_planner=moveit --num_cycles=0 --workpiece=banana
+# Save a three-cycle tending tree for the default cell:
+bazel run //tools/trees:omts_save_trees -- --num_cycles=3
 ```
 
-Existing processes with the same ID are deleted before saving so re-running
-`//tools/trees:omts_save_trees` updates modified trees cleanly.
+For `--workpiece=banana`, first follow the
+[Lab BB-01 demo workpiece setup](../../src/grasping/README.md#demo-workpieces-lab-bb-01)
+to deploy the banana in simulation and register its pose estimator. Then pass
+both `--config=configs/lab_bb_01/app_config.yaml` and `--workpiece=banana`.
+
+Replacement is not atomic: the tool deletes any existing Process Asset with
+the same ID before saving the new tree. If the save fails after deletion, the
+previous asset is not restored. The tool does not remove assets for trees
+omitted by the selected config.
