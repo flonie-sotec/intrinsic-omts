@@ -11,13 +11,21 @@ Use a confirmed simulation with the required Process Assets already published.
 ```bash
 bazel build //tools/hmi:hmi_service
 inctl asset install bazel-bin/tools/hmi/hmi_service.bundle.tar \
-  --policy=add_new_only --address=localhost:17080
+  --policy=update_compatible --address=localhost:17080
 inctl service add ai.intrinsic.omts_hmi --name=hmi --address=localhost:17080
 ```
 
-For an existing installation, inspect its state before choosing an update
-policy. Hosting requires Intrinsic's RuntimeContext, which supplies the HTTP
-port and ingress prefix. There is no standalone hosting mode.
+On updates, run only the first two commands. Alternatively, use the Bash wrapper:
+
+```bash
+./tools/hmi/deploy.sh --address=localhost:17080 --create
+```
+
+Omit `--create` when `hmi` already exists. Errors are not suppressed or retried.
+Deploy when idle: updates may restart HMI, and Core compatibility does not
+guarantee HTTP API compatibility.
+Hosting requires Intrinsic's RuntimeContext for the HTTP port and ingress
+prefix; there is no standalone hosting mode.
 
 ```bash
 BASE=http://localhost:17080/ext/services/hmi
