@@ -11,13 +11,13 @@ from unittest import mock
 from absl.testing import absltest
 from intrinsic.resources.proto import runtime_context_pb2
 
-from tools.hmi import client, server
+from tools.hmi import flowstate_client, server
 
 
 class HmiServerTest(absltest.TestCase):
   def setUp(self):
     super().setUp()
-    self.client = mock.Mock(spec=client.HmiClient)
+    self.client = mock.Mock(spec=flowstate_client.HmiClient)
     self.client.execute.return_value = {"name": "run"}
     self.client.set_speed.return_value = {"speed_percent": 12.5}
     self.client.get_state.return_value = {"operation": None}
@@ -83,7 +83,7 @@ class HmiServerTest(absltest.TestCase):
     )
 
   def test_stop_conflict_and_speed_failure_codes(self):
-    self.client.stop.side_effect = client.HmiError(
+    self.client.stop.side_effect = flowstate_client.HmiError(
       "Stop not requested", 409, "STOP_NOT_REQUESTED"
     )
     self.assertEqual(
@@ -92,7 +92,7 @@ class HmiServerTest(absltest.TestCase):
     )
     for code in ("SPEED_SET_FAILED", "SPEED_READBACK_FAILED"):
       with self.subTest(code=code):
-        self.client.set_speed.side_effect = client.HmiError(
+        self.client.set_speed.side_effect = flowstate_client.HmiError(
           "Synthetic RPC failure", 503, code
         )
         self.assertEqual(

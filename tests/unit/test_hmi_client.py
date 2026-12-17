@@ -11,7 +11,7 @@ from intrinsic.assets.proto import asset_type_pb2, installed_assets_pb2
 from intrinsic.executive.proto import run_metadata_pb2
 from intrinsic.icon.proto.v1 import service_pb2
 
-from tools.hmi import client
+from tools.hmi import flowstate_client
 
 
 class RpcFailure(grpc.RpcError):
@@ -38,16 +38,18 @@ class HmiClientTest(absltest.TestCase):
   def setUp(self):
     super().setUp()
     with (
-      mock.patch.object(client.grpc, "insecure_channel"),
+      mock.patch.object(flowstate_client.grpc, "insecure_channel"),
       mock.patch.object(
-        client.installed_assets_pb2_grpc, "InstalledAssetsStub"
+        flowstate_client.installed_assets_pb2_grpc, "InstalledAssetsStub"
       ) as assets,
       mock.patch.object(
-        client.executive_service_pb2_grpc, "ExecutiveServiceStub"
+        flowstate_client.executive_service_pb2_grpc, "ExecutiveServiceStub"
       ) as executive,
-      mock.patch.object(client.service_pb2_grpc, "IconApiStub") as icon,
+      mock.patch.object(
+        flowstate_client.service_pb2_grpc, "IconApiStub"
+      ) as icon,
     ):
-      self.client = client.HmiClient("core.example:80")
+      self.client = flowstate_client.HmiClient("core.example:80")
     self.addCleanup(self.client.close)
     self.assets = assets.return_value
     self.executive = executive.return_value
@@ -105,7 +107,7 @@ class HmiClientTest(absltest.TestCase):
   def test_missing_components_are_rejected_without_core_calls(self):
     for value in ("", "   ", "name", ".name", "package.", " .name", None):
       with self.subTest(value=value):
-        with self.assertRaises(client.HmiError) as caught:
+        with self.assertRaises(flowstate_client.HmiError) as caught:
           self.client.execute(value)
         self.assertEqual(caught.exception.status, 400)
     self.assets.GetInstalledAsset.assert_not_called()
@@ -120,7 +122,7 @@ class HmiClientTest(absltest.TestCase):
         self.assets.GetInstalledAsset.return_value.metadata.asset_type = (
           asset_type_pb2.ASSET_TYPE_UNSPECIFIED
         )
-        with self.assertRaises((grpc.RpcError, client.HmiError)):
+        with self.assertRaises((grpc.RpcError, flowstate_client.HmiError)):
           self.client.execute("example.cell.custom_process")
         self.executive.DeleteOperation.assert_not_called()
         self.executive.CreateOperation.assert_not_called()
@@ -137,7 +139,7 @@ class HmiClientTest(absltest.TestCase):
           operations_pb2.ListOperationsResponse(operations=values)
         )
         self.executive.GetOperationView.return_value = values[0]
-        with self.assertRaises(client.HmiError):
+        with self.assertRaises(flowstate_client.HmiError):
           self.client.execute("example.cell.custom_process")
         self.executive.DeleteOperation.assert_not_called()
         self.executive.CreateOperation.assert_not_called()
@@ -159,7 +161,7 @@ class HmiClientTest(absltest.TestCase):
       )
       try:
         self.assertTrue(entered.wait(5))
-        with self.assertRaises(client.HmiError) as caught:
+        with self.assertRaises(flowstate_client.HmiError) as caught:
           self.client.stop()
         self.assertEqual(caught.exception.status, 409)
         self.assertEqual(caught.exception.code, "STOP_NOT_REQUESTED")
@@ -216,7 +218,7 @@ class HmiClientTest(absltest.TestCase):
   def test_invalid_speed_does_not_write(self):
     for value in (True, None, "5", float("nan"), float("inf"), 10**400):
       with self.subTest(value=value):
-        with self.assertRaises(client.HmiError) as caught:
+        with self.assertRaises(flowstate_client.HmiError) as caught:
           self.client.set_speed(value)
         self.assertEqual(caught.exception.status, 400)
     self.icon.SetSpeedOverride.assert_not_called()
@@ -225,7 +227,7 @@ class HmiClientTest(absltest.TestCase):
     self.icon.SetSpeedOverride.side_effect = RpcFailure(
       grpc.StatusCode.DEADLINE_EXCEEDED
     )
-    with self.assertRaises(client.HmiError) as caught:
+    with self.assertRaises(flowstate_client.HmiError) as caught:
       self.client.set_speed(12.5)
     self.assertEqual(caught.exception.code, "SPEED_SET_FAILED")
     self.assertEqual(caught.exception.status, 503)
@@ -235,7 +237,7 @@ class HmiClientTest(absltest.TestCase):
 
   def test_speed_readback_failure_does_not_repeat_write(self):
     self.icon.GetSpeedOverride.side_effect = RpcFailure()
-    with self.assertRaises(client.HmiError) as caught:
+    with self.assertRaises(flowstate_client.HmiError) as caught:
       self.client.set_speed(12.5)
     self.assertEqual(caught.exception.code, "SPEED_READBACK_FAILED")
     self.assertEqual(caught.exception.status, 503)

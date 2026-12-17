@@ -16,7 +16,7 @@ import grpc
 from google.protobuf.message import DecodeError
 from intrinsic.resources.proto import runtime_context_pb2
 
-from tools.hmi.client import (
+from tools.hmi.flowstate_client import (
   HmiClient,
   HmiError,
   error_message,

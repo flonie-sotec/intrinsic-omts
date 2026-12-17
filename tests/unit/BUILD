@@ -8,7 +8,7 @@ py_test(
     name = "test_hmi_client",
     srcs = ["test_hmi_client.py"],
     deps = [
-        "//tools/hmi:client",
+        "//tools/hmi:flowstate_client",
         "@com_github_grpc_grpc//src/python/grpcio/grpc:grpcio",
         "@com_google_absl_py//absl/testing:absltest",
         "@com_google_googleapis//google/longrunning:operations_py_proto",
@@ -23,7 +23,7 @@ py_test(
     name = "test_hmi_server",
     srcs = ["test_hmi_server.py"],
     deps = [
-        "//tools/hmi:client",
+        "//tools/hmi:flowstate_client",
         "//tools/hmi:server_lib",
         "@com_google_absl_py//absl/testing:absltest",
         "@intrinsic_apis//intrinsic/resources/proto:runtime_context_py_pb2",

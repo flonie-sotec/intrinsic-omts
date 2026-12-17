@@ -5,8 +5,8 @@ load("@intrinsic-core//intrinsic_sdk/intrinsic/assets/services/build_defs:servic
 package(default_visibility = ["//visibility:public"])
 
 py_library(
-    name = "client",
-    srcs = ["client.py"],
+    name = "flowstate_client",
+    srcs = ["flowstate_client.py"],
     deps = [
         "@com_github_grpc_grpc//src/python/grpcio/grpc:grpcio",
         "@com_google_googleapis//google/longrunning:operations_py_proto",
@@ -29,7 +29,7 @@ py_library(
     name = "server_lib",
     srcs = ["server.py"],
     deps = [
-        ":client",
+        ":flowstate_client",
         "@com_github_grpc_grpc//src/python/grpcio/grpc:grpcio",
         "@com_google_protobuf//:protobuf_python",
         "@intrinsic_apis//intrinsic/resources/proto:runtime_context_py_pb2",
