@@ -1,7 +1,6 @@
 # HMI Service (`tools/hmi/`)
 
 HTTP/JSON API for running installed Process Assets and controlling ICON.
-It does not publish trees, define buttons, or provide a frontend.
 
 ## Deploy
 
@@ -63,3 +62,32 @@ curl "$BASE/api/state"
   cell network only. Browser POSTs must use the same origin; CORS is not enabled.
 
 Startup and shutdown do not execute or cancel processes or change ICON.
+
+## Optional Solution Integration
+
+In root `BUILD`, add `//tools/hmi:hmi_service` to `omts_solution.assets`
+and `:hmi` to its `instances`, then define:
+
+```starlark
+intrinsic_asset_instance(
+    name = "hmi",
+    asset = "ai.intrinsic.omts_hmi",
+    instance_name = "hmi",
+)
+```
+
+Root `BUILD` already loads this rule and `imported_asset_bundle`. For a prebuilt
+bundle, supply its tarball and matching manifest alongside the consuming `BUILD`
+(example filenames below):
+
+```starlark
+imported_asset_bundle(
+    name = "hmi_asset",
+    bundle = ":hmi_service.bundle.tar",
+    manifest = ":hmi_service_manifest.textproto",
+)
+```
+
+Use `:hmi_asset` instead of `//tools/hmi:hmi_service` in `assets`; keep the
+same `:hmi` instance. The native source target already provides asset metadata
+and needs no import wrapper. These are opt-in instructions, not default wiring.
