@@ -4,6 +4,32 @@ load("//bazel:solution_manifest.bzl", "solution_manifest_only")
 
 package(default_visibility = ["//visibility:public"])
 
+py_test(
+    name = "test_hmi_client",
+    srcs = ["test_hmi_client.py"],
+    deps = [
+        "//tools/hmi:client",
+        "@com_github_grpc_grpc//src/python/grpcio/grpc:grpcio",
+        "@com_google_absl_py//absl/testing:absltest",
+        "@com_google_googleapis//google/longrunning:operations_py_proto",
+        "@intrinsic_apis//intrinsic/assets/proto:asset_type_py_pb2",
+        "@intrinsic_apis//intrinsic/assets/proto:installed_assets_py_pb2",
+        "@intrinsic_apis//intrinsic/executive/proto:run_metadata_py_pb2",
+        "@intrinsic_apis//intrinsic/icon/proto/v1:service_py_pb2",
+    ],
+)
+
+py_test(
+    name = "test_hmi_server",
+    srcs = ["test_hmi_server.py"],
+    deps = [
+        "//tools/hmi:client",
+        "//tools/hmi:server_lib",
+        "@com_google_absl_py//absl/testing:absltest",
+        "@intrinsic_apis//intrinsic/resources/proto:runtime_context_py_pb2",
+    ],
+)
+
 solution_manifest_only(
     name = "pinch_gripper_service_asset_info",
     skills = [

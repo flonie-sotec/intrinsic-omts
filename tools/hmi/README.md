@@ -1,65 +1,58 @@
 # HMI Service (`tools/hmi/`)
 
-`//tools/hmi:server` exposes an HTTP/JSON API for running published OMTS Process
-Assets and controlling ICON. It does not publish trees or provide a frontend.
-Use a running simulation with the matching processes already saved, for example
-using `//tools/trees:omts_save_trees` from the tree-publication contribution.
+HTTP/JSON API for running installed Process Assets and controlling ICON.
+It does not publish trees, define buttons, or provide a frontend.
 
-Action IDs, labels, and Process Asset targets are defined in
-[`config.py`](config.py). The OMTS catalog contains door, vise, and gripper
-open/close actions plus `tending`. The lab catalog contains only gripper
-open/close and `tending`. Keep these targets aligned with the publisher's IDs.
+## Deploy
 
-## Usage
-
-The default Core address is `localhost:17080`; pass `--address` to override it.
-The local HTTP listener defaults to `127.0.0.1:8080`.
+Build and install separately; the HMI is not included in `omts_solution`.
+Use a confirmed simulation with the required Process Assets already published.
 
 ```bash
-# Run the API for the default OMTS cell:
-bazel run //tools/hmi:server
-
-# Run the API for Lab BB-01:
-bazel run //tools/hmi:server -- --setup=lab_bb_01
+bazel build //tools/hmi:hmi_service
+inctl asset install bazel-bin/tools/hmi/hmi_service.bundle.tar \
+  --policy=add_new_only --address=localhost:17080
+inctl service add ai.intrinsic.omts_hmi --name=hmi --address=localhost:17080
 ```
 
-Send requests against a confirmed simulator:
+For an existing installation, inspect its state before choosing an update
+policy. Core supplies the HTTP port and ingress prefix through RuntimeContext.
 
 ```bash
-BASE=http://127.0.0.1:8080
-curl "$BASE/api/config"
-curl -H 'Content-Type: application/json' -d '{"action":"open_gripper"}' \
+BASE=http://localhost:17080/ext/services/hmi
+curl -H 'Content-Type: application/json' \
+  -d '{"process_id":"ai.intrinsic.omts.open_gripper"}' \
   "$BASE/api/execute"
 curl "$BASE/api/state"
 ```
 
 | Route | Request / purpose |
 |---|---|
-| `GET /api/config` | Action IDs, labels, targets, and speed presets |
 | `GET /api/state` | Operation, speed, ICON status, and observation errors |
-| `POST /api/execute` | `{"action":"open_gripper"}` |
+| `POST /api/execute` | `{"process_id":"ai.intrinsic.omts.open_gripper"}` |
 | `POST /api/stop` | `{}` |
-| `POST /api/speed` | `{"percent":10}`; allowed presets: 5, 10, 30, 50, 100 |
+| `POST /api/speed` | `{"percent":12.5}`; finite numeric percentage, validated by ICON |
 | `POST /api/clear-faults` | `{}` |
 
-## Service Bundle
+## Behavior
 
-Build separately; the HMI is not included in `omts_solution`:
+- Start/Stop are cell-wide, including runs started by other clients. Start
+  replaces only a terminal run; multiple operations are a conflict.
+- Acknowledgement is not completion: poll `/api/state` until terminal.
+  Stop is cooperative cancellation, not an emergency stop or recovery.
+- A rejected Stop returns 409 with `code: "STOP_NOT_REQUESTED"`; this request
+  did not send cancellation. Inspect state before trying again.
+- Unavailable readings are `null`, identified independently by
+  `errors.executive`, `errors.speed`, and `errors.icon`.
+- Errors contain `error` and optionally `code`. `SPEED_SET_FAILED` means the
+  write RPC failed and the resulting speed may be unknown.
+  `SPEED_READBACK_FAILED` means the write succeeded but readback failed.
+  Do not automatically retry timed-out commands or failed readbacks.
+- Clear Faults attempts recovery once; it does not enable ICON or resume a run.
+- There is no execution allowlist: any installed Process Asset can be requested.
+  UI buttons are not authorization. The API is unauthenticated, for a trusted
+  cell network only. Browser POSTs must use the same origin; CORS is not enabled.
 
-```bash
-bazel build //tools/hmi:hmi_service
-bazel build //tools/hmi:hmi_service --//:setup=lab_bb_01
-```
-
-Install asset `ai.intrinsic.omts_hmi` and instantiate it separately using Core's
-asset/service tooling. With instance name `hmi`, the API is reachable at
-`http://localhost:17080/ext/services/hmi/`. The packaged profile is selected at
-build time; Core's RuntimeContext supplies the HTTP port and ingress prefix.
-
-Start acknowledgement is not completion: poll `/api/state` until terminal.
-Unavailable observations are `null`, with details in `errors`; do not assume
-idle or automatically retry a timed-out command. Errors use `{"error":"..."}`.
-Stop requests cooperative cancellation, not an emergency stop or recovery.
-
-The API is unauthenticated: use only on a trusted cell network and keep the local
-listener on loopback. Startup does not execute trees or change ICON state.
+For development, run `bazel run //tools/hmi:server` (HTTP `127.0.0.1:8080`,
+Core `localhost:17080`; override with `--host`, `--port`, `--address`).
+Startup and shutdown do not execute or cancel processes or change ICON.

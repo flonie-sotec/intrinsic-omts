@@ -9,25 +9,19 @@ import threading
 from collections.abc import Callable, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 from urllib.parse import urlsplit
 
 import grpc
 from google.protobuf.message import DecodeError
 from intrinsic.resources.proto import runtime_context_pb2
 
-from tools.hmi.client import HmiClient, HmiError, error_message
-from tools.hmi.config import SETUPS, default_config
-
-_RPC_STATUS = {
-  grpc.StatusCode.INVALID_ARGUMENT: 400,
-  grpc.StatusCode.NOT_FOUND: 404,
-  grpc.StatusCode.FAILED_PRECONDITION: 409,
-  grpc.StatusCode.ALREADY_EXISTS: 409,
-  grpc.StatusCode.ABORTED: 409,
-  grpc.StatusCode.UNAVAILABLE: 503,
-  grpc.StatusCode.DEADLINE_EXCEEDED: 503,
-}
+from tools.hmi.client import (
+  HmiClient,
+  HmiError,
+  error_message,
+  rpc_error_status,
+)
 
 
 def make_handler(
@@ -55,12 +49,14 @@ def make_handler(
       try:
         route()
       except HmiError as error:
-        self._send({"error": str(error)}, error.status)
+        body = {"error": str(error)}
+        if error.code is not None:
+          body["code"] = error.code
+        self._send(body, error.status)
       except grpc.RpcError as error:
-        code = cast(grpc.Call, error).code()
         self._send(
           {"error": error_message(error)},
-          _RPC_STATUS.get(code, 502),
+          rpc_error_status(error),
         )
       except (BrokenPipeError, ConnectionResetError, TimeoutError):
         logging.info("HTTP client disconnected or timed out.")
@@ -80,8 +76,6 @@ def make_handler(
         self._send(
           {"service": "OMTS HMI API", "api": path_prefix.rstrip("/") + "/api"}
         )
-      elif path == "/api/config":
-        self._send(client.get_config())
       elif path == "/api/state":
         self._send(client.get_state())
       else:
@@ -122,14 +116,14 @@ def make_handler(
     def _post(self) -> None:
       path = urlsplit(self.path).path
       if path == "/api/execute":
-        action = self._body(("action",)).get("action")
-        if not isinstance(action, str) or not action:
-          raise HmiError("A nonempty action is required.", 400)
-        self._send(client.execute(action))
+        process_id = self._body(("process_id",)).get("process_id")
+        if not isinstance(process_id, str) or not process_id.strip():
+          raise HmiError("A nonempty process_id is required.", 400)
+        self._send(client.execute(process_id))
       elif path == "/api/speed":
         percent = self._body(("percent",)).get("percent")
-        if type(percent) is not int:
-          raise HmiError("An integer speed percent is required.", 400)
+        if type(percent) not in (int, float):
+          raise HmiError("A finite numeric speed percent is required.", 400)
         self._send(client.set_speed(percent))
       elif path in ("/api/stop", "/api/clear-faults"):
         self._body()
@@ -181,12 +175,6 @@ def serve(httpd: HmiHTTPServer) -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
   parser = argparse.ArgumentParser(description=__doc__)
-  parser.add_argument(
-    "--setup",
-    choices=SETUPS,
-    default="omts",
-    help="Action catalog (default: omts).",
-  )
   parser.add_argument("--address", default="localhost:17080")
   parser.add_argument("--host", default="127.0.0.1")
   parser.add_argument("--port", type=int, default=8080)
@@ -198,7 +186,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
   )
   try:
-    config = default_config(args.setup)
     if "INTRINSIC_RUNTIME_CONFIG" in os.environ or runtime_path.is_file():
       runtime = runtime_context_pb2.RuntimeContext.FromString(
         runtime_path.read_bytes()
@@ -216,7 +203,7 @@ def main(argv: Sequence[str] | None = None) -> None:
   logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
   if args.host not in ("127.0.0.1", "localhost"):
     logging.warning("Unauthenticated HMI API: trusted cell LAN only.")
-  client = HmiClient(config, args.address)
+  client = HmiClient(args.address)
   try:
     with HmiHTTPServer(
       (args.host, args.port), make_handler(client, path_prefix)

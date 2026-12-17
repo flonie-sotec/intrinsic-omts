@@ -1,5 +1,6 @@
 """Direct, bounded gRPC operations for the HTTP HMI; never publishes assets."""
 
+import math
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -23,10 +24,16 @@ from intrinsic.executive.proto import (
 )
 from intrinsic.icon.proto.v1 import service_pb2, service_pb2_grpc
 
-from tools.hmi.config import validate_config
-
-SPEED_PRESETS = (5, 10, 30, 50, 100)
 RPC_TIMEOUT = 5
+_RPC_STATUS = {
+  grpc.StatusCode.INVALID_ARGUMENT: 400,
+  grpc.StatusCode.NOT_FOUND: 404,
+  grpc.StatusCode.FAILED_PRECONDITION: 409,
+  grpc.StatusCode.ALREADY_EXISTS: 409,
+  grpc.StatusCode.ABORTED: 409,
+  grpc.StatusCode.UNAVAILABLE: 503,
+  grpc.StatusCode.DEADLINE_EXCEEDED: 503,
+}
 _STATE = run_metadata_pb2.RunMetadata
 _TERMINAL = {_STATE.SUCCEEDED, _STATE.FAILED, _STATE.CANCELED}
 _KNOWN = _TERMINAL | {
@@ -42,9 +49,17 @@ _KNOWN = _TERMINAL | {
 class HmiError(Exception):
   """An operator-facing failure with its HTTP status."""
 
-  def __init__(self, message: str, status: int = 409) -> None:
+  def __init__(
+    self, message: str, status: int = 409, code: str | None = None
+  ) -> None:
     super().__init__(message)
     self.status = status
+    self.code = code
+
+
+def rpc_error_status(error: grpc.RpcError) -> int:
+  """Maps a Core RPC failure to its HTTP status."""
+  return _RPC_STATUS.get(cast(grpc.Call, error).code(), 502)
 
 
 def error_message(error: Exception) -> str:
@@ -57,11 +72,7 @@ def error_message(error: Exception) -> str:
 class HmiClient:
   """Uses Core state as truth, with a local non-queuing start/stop lock."""
 
-  def __init__(
-    self, config: dict[str, Any], address: str = "localhost:17080"
-  ) -> None:
-    validate_config(config)
-    self._actions = {action["id"]: dict(action) for action in config["actions"]}
+  def __init__(self, address: str = "localhost:17080") -> None:
     self._channel = grpc.insecure_channel(
       address,
       options=[("grpc.enable_retries", 0)],
@@ -71,27 +82,20 @@ class HmiClient:
       self._channel
     )
     self._icon = service_pb2_grpc.IconApiStub(self._channel)
-    self._icon_metadata = (
-      ("x-resource-instance-name", config["icon_instance"]),
-    )
+    self._icon_metadata = (("x-resource-instance-name", "icon"),)
     self._executive_lock = threading.Lock()
 
   def close(self) -> None:
     """Closes transport resources without changing Executive state."""
     self._channel.close()
 
-  def get_config(self) -> dict[str, Any]:
-    """Returns a copy of configured actions, without querying Core."""
-    return {
-      "actions": [dict(action) for action in self._actions.values()],
-      "speed_presets": list(SPEED_PRESETS),
-    }
-
   @contextmanager
-  def _mutation(self) -> Iterator[None]:
+  def _mutation(self, command: str) -> Iterator[None]:
     if not self._executive_lock.acquire(blocking=False):
       raise HmiError(
-        "Another start/stop request is pending. Refresh and retry."
+        f"{command} not requested: another start/stop request is pending. "
+        "Inspect Core state before trying again.",
+        code="STOP_NOT_REQUESTED" if command == "Stop" else None,
       )
     try:
       yield
@@ -125,14 +129,6 @@ class HmiClient:
       "diagnostics": metadata.diagnostics.user_report.message
       or metadata.diagnostics.title,
       "process_id": process_id or None,
-      "action": next(
-        (
-          action["id"]
-          for action in self._actions.values()
-          if action["process_id"] == process_id
-        ),
-        None,
-      ),
       "error": operation.error.message if operation.HasField("error") else None,
     }
 
@@ -185,12 +181,15 @@ class HmiClient:
         metadata=self._icon_metadata,
         timeout=RPC_TIMEOUT,
       )
+      result["speed_percent"] = speed.override_factor * 100
+    except grpc.RpcError as error:
+      result["errors"]["speed"] = error_message(error)
+    try:
       status = self._icon.GetOperationalStatus(
         service_pb2.GetOperationalStatusRequest(),
         metadata=self._icon_metadata,
         timeout=RPC_TIMEOUT,
       )
-      result["speed_percent"] = speed.override_factor * 100
       result["icon_status"] = json_format.MessageToDict(
         status.operational_status,
         preserving_proto_field_name=True,
@@ -200,22 +199,24 @@ class HmiClient:
       result["errors"]["icon"] = error_message(error)
     return result
 
-  def execute(self, action_id: str) -> dict[str, str]:
-    """Starts a configured Process Asset, replacing only a terminal run."""
-    if action_id not in self._actions:
-      raise HmiError("Unknown configured action.", 404)
-    package, _, name = self._actions[action_id]["process_id"].rpartition(".")
-    process_id = id_pb2.Id(package=package, name=name)
-    with self._mutation():
+  def execute(self, process_id: str) -> dict[str, str]:
+    """Starts an installed Process Asset, replacing only a terminal run."""
+    if not isinstance(process_id, str):
+      raise HmiError("A nonempty process_id is required.", 400)
+    package, _, name = process_id.rpartition(".")
+    if not package.strip() or not name.strip():
+      raise HmiError("process_id requires a package and name.", 400)
+    asset_id = id_pb2.Id(package=package, name=name)
+    with self._mutation("Start"):
       # Missing/wrong-type targets must not unload a previous execution.
       asset = self._assets.GetInstalledAsset(
         installed_assets_pb2.GetInstalledAssetRequest(
-          id=process_id, view=view_pb2.ASSET_VIEW_TYPE_BASIC
+          id=asset_id, view=view_pb2.ASSET_VIEW_TYPE_BASIC
         ),
         timeout=RPC_TIMEOUT,
       )
       if asset.metadata.asset_type != asset_type_pb2.ASSET_TYPE_PROCESS:
-        raise HmiError("Configured target is not a Process Asset.")
+        raise HmiError("Requested target is not a Process Asset.")
       current = self._current_operation()
       if current is not None:
         self._check_state(current)
@@ -226,7 +227,7 @@ class HmiClient:
           timeout=RPC_TIMEOUT,
         )
       operation = self._executive.CreateOperation(
-        executive_service_pb2.CreateOperationRequest(process_id=process_id),
+        executive_service_pb2.CreateOperationRequest(process_id=asset_id),
         timeout=RPC_TIMEOUT,
       )
       if not operation.name:
@@ -242,7 +243,7 @@ class HmiClient:
 
   def stop(self) -> None:
     """Requests cancellation; acknowledgment is not a completed stop."""
-    with self._mutation():
+    with self._mutation("Stop"):
       current = self._current_operation()
       if current is None:
         return
@@ -284,20 +285,42 @@ class HmiClient:
         if not observed["done"] and observed["state"] != _STATE.CANCELING:
           raise
 
-  def set_speed(self, percent: int) -> dict[str, float]:
-    """Sets an allowed ICON preset and returns the subsequent actual readback."""
-    if type(percent) is not int or percent not in SPEED_PRESETS:
-      raise HmiError("Speed must be 5, 10, 30, 50, or 100 percent.", 400)
-    self._icon.SetSpeedOverride(
-      service_pb2.SetSpeedOverrideRequest(override_factor=percent / 100),
-      metadata=self._icon_metadata,
-      timeout=RPC_TIMEOUT,
-    )
-    speed = self._icon.GetSpeedOverride(
-      service_pb2.GetSpeedOverrideRequest(),
-      metadata=self._icon_metadata,
-      timeout=RPC_TIMEOUT,
-    )
+  def set_speed(self, percent: int | float) -> dict[str, float]:
+    """Writes a numeric percentage once, then reads ICON's actual setting."""
+    if type(percent) not in (int, float):
+      raise HmiError("A finite numeric speed percent is required.", 400)
+    try:
+      value = float(percent)
+    except OverflowError as error:
+      raise HmiError("Speed percent must be finite.", 400) from error
+    if not math.isfinite(value):
+      raise HmiError("Speed percent must be finite.", 400)
+    try:
+      self._icon.SetSpeedOverride(
+        service_pb2.SetSpeedOverrideRequest(override_factor=value / 100),
+        metadata=self._icon_metadata,
+        timeout=RPC_TIMEOUT,
+      )
+    except grpc.RpcError as error:
+      raise HmiError(
+        f"SetSpeedOverride failed; the resulting speed may be unknown: "
+        f"{error_message(error)}",
+        rpc_error_status(error),
+        "SPEED_SET_FAILED",
+      ) from error
+    try:
+      speed = self._icon.GetSpeedOverride(
+        service_pb2.GetSpeedOverrideRequest(),
+        metadata=self._icon_metadata,
+        timeout=RPC_TIMEOUT,
+      )
+    except grpc.RpcError as error:
+      raise HmiError(
+        f"Speed write succeeded, but GetSpeedOverride readback failed; "
+        f"the speed may already have changed: {error_message(error)}",
+        rpc_error_status(error),
+        "SPEED_READBACK_FAILED",
+      ) from error
     return {"speed_percent": speed.override_factor * 100}
 
   def clear_faults(self) -> None:

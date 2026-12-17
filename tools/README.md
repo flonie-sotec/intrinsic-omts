@@ -7,9 +7,9 @@ teleoperation, pose teaching, hardware I/O testing, and code formatting/linting.
 
 The optional [HMI API service](hmi/README.md) (`//tools/hmi:server`) exposes
 published Process Assets and ICON operator controls over HTTP, without a
-frontend. It is usable directly with an HTTP client such as `curl`; its Python
-catalog has OMTS and lab profiles, independent of the cell YAMLs and publisher
-code. Build its service bundle separately with `bazel build //tools/hmi:hmi_service`;
+frontend. It accepts installed Process Asset IDs directly, without a button
+catalog or publisher-code dependency, and is usable with an HTTP client such as
+`curl`. Build its service bundle separately with `bazel build //tools/hmi:hmi_service`;
 it is not included in `omts_solution`.
 
 | Directory / Script | Bazel Target / Command | Purpose |
