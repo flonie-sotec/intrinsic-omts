@@ -5,6 +5,10 @@ Connects to a deployed Intrinsic Core solution over gRPC, loads a
 typed cell YAML configuration, assembles a single Behavior Tree, and executes
 the machine tending cycle via `solution.executive.run(tree)`.
 
+The application and the [tree-saving tool](../tools/trees/README.md) share
+`build_tending_tree()`. The application executes the tree; the tool saves it
+as a Process Asset without executing it.
+
 ## Package Structure
 
 | Directory / File | Description |

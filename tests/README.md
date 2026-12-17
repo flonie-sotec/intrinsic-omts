@@ -6,7 +6,7 @@ validation, SBL Behavior Tree structure, hardware adapters, and CLI tools.
 ## Running Tests
 
 ```bash
-# Run all 20 unit test targets offline (no live cluster or hardware required)
+# Run all unit tests offline (no live cluster or hardware required)
 bazel test //tests/...
 
 # Run a specific test suite with detailed error output
@@ -30,10 +30,10 @@ bazel test --test_output=errors //tests/unit:test_behaviors
 | `test_apply_scene_updates` | `tools/world/apply_scene_updates.py`, `tools/world/inspect_world.py` | Live `create_frame` → `update_transform` adaptation, simulator reset handling, and world/resource inspection. |
 | `test_control_gripper` | `tools/gripper/control_gripper.py` | CLI argument parsing and gripper open/close task dispatch. |
 | `test_control_machine` | `tools/machine/control_machine.py` | CLI argument parsing and CNC door/vise/cycle action execution. |
+| `test_save_trees` | `tools/trees/save_trees.py` | CLI arguments, cell-specific tree selection, fully qualified Process Asset IDs, and delete-before-save replacement. |
 | `test_move_to_frame` | `tools/jogging/move_to_frame.py` | Frame discovery and Cartesian move execution. |
 | `test_move_to_joint` | `tools/jogging/move_to_joint.py`, `tools/jogging/store_joint_config.py`, `tools/jogging/jog_interactive.py` | Joint configuration selection, belief + `init_world` persistence, and interactive jogging helpers. |
 | `test_store_frame` | `tools/jogging/store_frame.py` | Capturing live tool transforms and updating `.pbtxt` frame definitions. |
 | `test_calibrate_camera` | `tools/calibration/*.py` | Camera calibration skill parameter wiring. |
 | `test_sample_calibration_poses` | `tools/calibration/sample_calibration_poses.py` | ICON arm part resolution, camera streaming, and manual waypoint recording. |
 | `test_update_robot_kinematics` | `tools/calibration/update_robot_kinematics.py` | Robot kinematic calibration update utilities. |
-

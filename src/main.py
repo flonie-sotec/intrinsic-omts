@@ -17,6 +17,7 @@
 from collections.abc import Sequence
 
 from absl import app, flags, logging
+from intrinsic.solutions import behavior_tree as bt
 from intrinsic.solutions import deployments
 
 from src.behaviors.machine_tending_bt import build_machine_tending_behavior_tree
@@ -71,31 +72,13 @@ _WORKPIECE = flags.DEFINE_string(
 )
 
 
-def run_machine_tending_pipeline(
-  solution_address: str,
+def build_tending_tree(
+  solution: deployments.Solution,
   config: AppConfig,
-  simulation_mode: SimulationMode | None = None,
   num_cycles_override: int | None = None,
   grasp_planner_override: GraspPlannerType | None = None,
-) -> None:
-  """Connects to the solution deployment and executes the machine tending BT.
-
-  Args:
-      solution_address: gRPC endpoint of the running SBL solution deployment.
-      config: Validated cell configuration dataclass.
-      simulation_mode: Optional executive execution mode override.
-      num_cycles_override: Optional cycle count override (1 = single cycle,
-        >1 = finite bt.Loop, <=0 = continuous bt.Loop).
-      grasp_planner_override: Optional grasp planner backend override, taking
-        precedence over `config.grasp`.
-  """
-  logging.info(
-    "Connecting to Intrinsic solution at %s (cell: %s)...",
-    solution_address,
-    config.cell_name,
-  )
-  solution = deployments.connect(address=solution_address)
-
+) -> bt.BehaviorTree:
+  """Builds the master machine tending Behavior Tree for a live solution."""
   gripper: GripperInterface
   if config.gripper.type == "dio":
     gripper = DioGripper(
@@ -150,7 +133,7 @@ def run_machine_tending_pipeline(
     robot_object_name=config.robot.arm_part_name,
   )
 
-  tree = build_machine_tending_behavior_tree(
+  return build_machine_tending_behavior_tree(
     robot=robot,
     gripper=gripper,
     machine=machine,
@@ -161,6 +144,44 @@ def run_machine_tending_pipeline(
     grasp_planner=grasp_planner,
   )
 
+
+def run_machine_tending_pipeline(
+  solution_address: str,
+  config: AppConfig,
+  simulation_mode: SimulationMode | None = None,
+  num_cycles_override: int | None = None,
+  grasp_planner_override: GraspPlannerType | None = None,
+) -> None:
+  """Connects to the solution deployment and executes the machine tending BT.
+
+  Args:
+      solution_address: gRPC endpoint of the running SBL solution deployment.
+      config: Validated cell configuration dataclass.
+      simulation_mode: Optional executive execution mode override.
+      num_cycles_override: Optional cycle count override (1 = single cycle,
+        >1 = finite bt.Loop, <=0 = continuous bt.Loop).
+      grasp_planner_override: Optional grasp planner backend override, taking
+        precedence over `config.grasp`.
+  """
+  logging.info(
+    "Connecting to Intrinsic solution at %s (cell: %s)...",
+    solution_address,
+    config.cell_name,
+  )
+  solution = deployments.connect(address=solution_address)
+
+  tree = build_tending_tree(
+    solution=solution,
+    config=config,
+    num_cycles_override=num_cycles_override,
+    grasp_planner_override=grasp_planner_override,
+  )
+
+  planner_type = (
+    grasp_planner_override
+    if grasp_planner_override is not None
+    else config.grasp.planner_type
+  )
   exec_sim_mode = to_executive_simulation_mode(simulation_mode)
   num_cycles = (
     num_cycles_override

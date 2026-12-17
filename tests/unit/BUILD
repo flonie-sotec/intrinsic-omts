@@ -254,6 +254,19 @@ py_test(
 )
 
 py_test(
+    name = "test_save_trees",
+    srcs = ["test_save_trees.py"],
+    data = ["//configs:all_configs"],
+    deps = [
+        "//src/core:config",
+        "//src/core:types",
+        "//tools/trees:save_trees_lib",
+        "@com_google_absl_py//absl/testing:absltest",
+        "@intrinsic-core//intrinsic_sdk/intrinsic/solutions:behavior_tree",
+    ],
+)
+
+py_test(
     name = "test_apply_scene_updates",
     srcs = ["test_apply_scene_updates.py"],
     deps = [
@@ -353,7 +366,7 @@ py_test(
     srcs = ["test_config.py"],
     data = ["//configs:all_configs"],
     deps = [
-        "//src:omts_app",
+        "//src:omts_app_lib",
         "//src/core:config",
         "//src/core:types",
         "//src/hardware:grasp_planners",
