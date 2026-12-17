@@ -47,7 +47,7 @@ class HmiClientTest(absltest.TestCase):
       ) as executive,
       mock.patch.object(client.service_pb2_grpc, "IconApiStub") as icon,
     ):
-      self.client = client.HmiClient()
+      self.client = client.HmiClient("core.example:80")
     self.addCleanup(self.client.close)
     self.assets = assets.return_value
     self.executive = executive.return_value

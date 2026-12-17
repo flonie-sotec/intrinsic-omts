@@ -5,7 +5,8 @@ teleoperation, pose teaching, hardware I/O testing, and code formatting/linting.
 
 ## Tool Subpackages
 
-The optional [HMI API service](hmi/README.md) (`//tools/hmi:server`) exposes
+The Intrinsic-hosted [HMI API service](hmi/README.md)
+(`//tools/hmi:hmi_service`) exposes
 published Process Assets and ICON operator controls over HTTP, without a
 frontend. It accepts installed Process Asset IDs directly, without a button
 catalog or publisher-code dependency, and is usable with an HTTP client such as

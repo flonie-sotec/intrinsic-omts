@@ -147,9 +147,44 @@ class HmiStartupTest(absltest.TestCase):
         constructor.return_value.clear_faults.assert_not_called()
         constructor.return_value.close.assert_called_once()
 
-  def test_setup_switch_is_removed(self):
+  def test_invalid_runtime_fails_before_client_or_listener(self):
+    cases = {
+      "missing": None,
+      "malformed": b"\x00",
+      "invalid_port": runtime_context_pb2.RuntimeContext(
+        http_port=0
+      ).SerializeToString(),
+      "invalid_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="relative"
+      ).SerializeToString(),
+    }
+    with tempfile.TemporaryDirectory() as directory:
+      for name, content in cases.items():
+        with self.subTest(case=name):
+          path = Path(directory) / name
+          if content is not None:
+            path.write_bytes(content)
+          with (
+            mock.patch.dict(
+              os.environ, {"INTRINSIC_RUNTIME_CONFIG": str(path)}
+            ),
+            mock.patch.object(server, "HmiClient") as constructor,
+            mock.patch.object(server, "HmiHTTPServer") as httpd,
+            self.assertRaises(SystemExit) as caught,
+          ):
+            server.main(["--address=core.example:80"])
+          self.assertEqual(caught.exception.code, 2)
+          constructor.assert_not_called()
+          httpd.assert_not_called()
+
+  def test_only_core_address_is_accepted(self):
+    for flag in ("--setup=omts", "--host=127.0.0.1", "--port=8080"):
+      with self.subTest(flag=flag):
+        with self.assertRaises(SystemExit) as caught:
+          server.main(["--address=core.example:80", flag])
+        self.assertEqual(caught.exception.code, 2)
     with self.assertRaises(SystemExit) as caught:
-      server.main(["--setup=omts"])
+      server.main([])
     self.assertEqual(caught.exception.code, 2)
 
 

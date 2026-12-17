@@ -72,7 +72,7 @@ def error_message(error: Exception) -> str:
 class HmiClient:
   """Uses Core state as truth, with a local non-queuing start/stop lock."""
 
-  def __init__(self, address: str = "localhost:17080") -> None:
+  def __init__(self, address: str) -> None:
     self._channel = grpc.insecure_channel(
       address,
       options=[("grpc.enable_retries", 0)],

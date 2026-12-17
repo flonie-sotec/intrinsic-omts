@@ -16,7 +16,8 @@ inctl service add ai.intrinsic.omts_hmi --name=hmi --address=localhost:17080
 ```
 
 For an existing installation, inspect its state before choosing an update
-policy. Core supplies the HTTP port and ingress prefix through RuntimeContext.
+policy. Hosting requires Intrinsic's RuntimeContext, which supplies the HTTP
+port and ingress prefix. There is no standalone hosting mode.
 
 ```bash
 BASE=http://localhost:17080/ext/services/hmi
@@ -53,6 +54,4 @@ curl "$BASE/api/state"
   UI buttons are not authorization. The API is unauthenticated, for a trusted
   cell network only. Browser POSTs must use the same origin; CORS is not enabled.
 
-For development, run `bazel run //tools/hmi:server` (HTTP `127.0.0.1:8080`,
-Core `localhost:17080`; override with `--host`, `--port`, `--address`).
 Startup and shutdown do not execute or cancel processes or change ICON.

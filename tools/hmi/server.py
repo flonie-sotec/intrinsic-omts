@@ -175,43 +175,36 @@ def serve(httpd: HmiHTTPServer) -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
   parser = argparse.ArgumentParser(description=__doc__)
-  parser.add_argument("--address", default="localhost:17080")
-  parser.add_argument("--host", default="127.0.0.1")
-  parser.add_argument("--port", type=int, default=8080)
+  parser.add_argument("--address", required=True)
   args = parser.parse_args(argv)
-  path_prefix = ""
   runtime_path = Path(
     os.environ.get(
       "INTRINSIC_RUNTIME_CONFIG", "/etc/intrinsic/runtime_config.pb"
     )
   )
   try:
-    if "INTRINSIC_RUNTIME_CONFIG" in os.environ or runtime_path.is_file():
-      runtime = runtime_context_pb2.RuntimeContext.FromString(
-        runtime_path.read_bytes()
-      )
-      args.host, args.port = "0.0.0.0", runtime.http_port
-      path_prefix = runtime.http_path_prefix
-    if not args.host.strip() or not args.address.strip():
-      raise ValueError("Host and Core address must be nonempty.")
-    if not 0 < args.port <= 65535:
+    runtime = runtime_context_pb2.RuntimeContext.FromString(
+      runtime_path.read_bytes()
+    )
+    path_prefix = runtime.http_path_prefix
+    if not args.address.strip():
+      raise ValueError("Core address must be nonempty.")
+    if not 0 < runtime.http_port <= 65535:
       raise ValueError("HTTP port must be in 1..65535.")
     if path_prefix and not path_prefix.startswith("/"):
       raise ValueError("Platform HTTP prefix must start with '/'.")
   except (OSError, ValueError, DecodeError) as error:
     parser.error(str(error))
   logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-  if args.host not in ("127.0.0.1", "localhost"):
-    logging.warning("Unauthenticated HMI API: trusted cell LAN only.")
+  logging.warning("Unauthenticated HMI API: trusted cell LAN only.")
   client = HmiClient(args.address)
   try:
     with HmiHTTPServer(
-      (args.host, args.port), make_handler(client, path_prefix)
+      ("0.0.0.0", runtime.http_port), make_handler(client, path_prefix)
     ) as httpd:
       logging.info(
-        "HMI API listening on %s:%s%s/. Stop is not an emergency stop.",
-        args.host,
-        args.port,
+        "HMI API listening on 0.0.0.0:%s%s/. Stop is not an emergency stop.",
+        runtime.http_port,
         path_prefix.rstrip("/"),
       )
       serve(httpd)
