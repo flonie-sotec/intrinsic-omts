@@ -15,7 +15,7 @@ The tool always saves the tending and gripper trees. It saves the CNC door and
 vise trees only if the cell config includes a `machine` section. IDs and
 display names are defined in `TREES` in [`save_trees.py`](save_trees.py).
 
-## Usage
+## Save Trees
 
 Use the config that matches the running solution. The default address is
 `localhost:17080`; pass `--address` to override it.
@@ -40,3 +40,28 @@ Replacement is not atomic: the tool deletes any existing Process Asset with
 the same ID before saving the new tree. If the save fails after deletion, the
 previous asset is not restored. The tool does not remove assets for trees
 omitted by the selected config.
+
+## Run a Saved Tree
+
+List the saved Process Assets to confirm that the tree is available:
+
+```bash
+inctl asset list --address=localhost:17080 --asset_types=process
+```
+
+In a Python environment or Jupyter notebook with the Intrinsic Solution
+Building Library (SBL) available, connect to the same address and pass the
+fully qualified Process Asset ID to the Executive:
+
+```python
+from intrinsic.solutions import deployments
+
+solution = deployments.connect(address="localhost:17080")
+solution.executive.run("ai.intrinsic.omts.open_gripper")
+```
+
+`executive.run()` loads the installed tree and waits for it to finish.
+Replace `ai.intrinsic.omts.open_gripper` with any fully qualified Process
+Asset ID installed on the connected solution. The saved tending tree uses
+the cycle count selected when it was saved. `inctl process set` only stages
+a tree in the Executive; it does not start execution.
