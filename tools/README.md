@@ -5,6 +5,14 @@ teleoperation, pose teaching, hardware I/O testing, and code formatting/linting.
 
 ## Tool Subpackages
 
+The Intrinsic-hosted [HMI API service](hmi/README.md)
+(`//tools/hmi:hmi_service`) exposes
+published Process Assets and ICON operator controls over HTTP.
+It accepts installed Process Asset IDs directly, without a button
+catalog or publisher-code dependency, and is usable with an HTTP client such as
+`curl`. Sideload it with `./tools/hmi/deploy.sh --create`; omit `--create`
+on updates. It is not included in `omts_solution`.
+
 | Directory / Script | Bazel Target / Command | Purpose |
 | :--- | :--- | :--- |
 | [`world/`](world/README.md) | `//tools/world:apply_scene_updates`<br>`//tools/world:edit_frames_rviz`<br>`//tools/world:inspect_world` | Apply `.pbtxt` world updates live (with optional Gazebo `--reset_sim`), interactively drag/rotate 6-DoF frames and transforms directly in RViz (`edit_frames_rviz.py`, `rviz_marker_node.py`, `rviz_marker_controller.py`, `pbtxt_pose_store.py`), and inspect kinematic trees/transforms. |

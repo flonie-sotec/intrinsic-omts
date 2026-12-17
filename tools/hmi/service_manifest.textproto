@@ -1,0 +1,20 @@
+# proto-file: intrinsic/assets/services/proto/service_manifest.proto
+# proto-message: intrinsic_proto.services.ServiceManifest
+
+metadata {
+  id {
+    package: "ai.intrinsic"
+    name: "omts_hmi"
+  }
+  display_name: "OMTS HMI API"
+  vendor { display_name: "Intrinsic" }
+}
+service_def {
+  http_config {}
+  real_spec {
+    image { archive_filename: "hmi_image.tar" }
+  }
+  sim_spec {
+    image { archive_filename: "hmi_image.tar" }
+  }
+}
