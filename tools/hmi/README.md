@@ -1,6 +1,7 @@
 # HMI Service (`tools/hmi/`)
 
-HTTP/JSON API for running installed Process Assets and controlling ICON.
+Serves the OMTS HMI web panel and its HTTP/JSON API for running installed
+Process Assets and controlling ICON.
 
 ## Deploy
 
@@ -36,7 +37,9 @@ curl "$BASE/api/state"
 
 | Route | Request / purpose |
 |---|---|
+| `GET /` | Panel page served from `index.html`; siblings are `app.js`, `style.css`, and optional `logo.svg`/`logo.png` — no separate `/index.html` route |
 | `GET /api/state` | Operation, speed, ICON status, and observation errors |
+| `GET /api/processes` | `{"process_ids": [...]}` sorted installed Process Asset IDs |
 | `POST /api/execute` | `{"process_id":"ai.intrinsic.omts.open_gripper"}` |
 | `POST /api/stop` | `{}` |
 | `POST /api/speed` | `{"percent":12.5}`; finite numeric percentage, validated by ICON |
@@ -58,8 +61,9 @@ curl "$BASE/api/state"
   Do not automatically retry timed-out commands or failed readbacks.
 - Clear Faults attempts recovery once; it does not enable ICON or resume a run.
 - There is no execution allowlist: any installed Process Asset can be requested.
-  UI buttons are not authorization. The API is unauthenticated, for a trusted
-  cell network only. Browser POSTs must use the same origin; CORS is not enabled.
+  The panel's fixed buttons are convenience, not authorization. The API is
+  unauthenticated, for a trusted cell network only. Browser POSTs must use the
+  same origin; CORS is not enabled.
 
 Startup and shutdown do not execute or cancel processes or change ICON.
 

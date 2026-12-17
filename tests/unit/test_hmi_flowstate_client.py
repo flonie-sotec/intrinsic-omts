@@ -7,7 +7,11 @@ from unittest import mock
 import grpc
 from absl.testing import absltest
 from google.longrunning import operations_pb2
-from intrinsic.assets.proto import asset_type_pb2, installed_assets_pb2
+from intrinsic.assets.proto import (
+  asset_type_pb2,
+  installed_assets_pb2,
+  view_pb2,
+)
 from intrinsic.executive.proto import run_metadata_pb2
 from intrinsic.icon.proto.v1 import service_pb2
 
@@ -32,6 +36,13 @@ def operation(state=run_metadata_pb2.RunMetadata.SUCCEEDED, done=True):
   metadata.behavior_tree.name = "Custom process"
   result.metadata.Pack(metadata)
   return result
+
+
+def installed_asset(name, asset_type=asset_type_pb2.ASSET_TYPE_PROCESS):
+  asset = installed_assets_pb2.InstalledAsset()
+  asset.name = name
+  asset.metadata.asset_type = asset_type
+  return asset
 
 
 class HmiFlowstateClientTest(absltest.TestCase):
@@ -199,6 +210,92 @@ class HmiFlowstateClientTest(absltest.TestCase):
     self.assertEqual(state["speed_percent"], 12.5)
     self.assertIsNotNone(state["icon_status"])
     self.assertEqual(set(state["errors"]), {"executive"})
+
+  def test_list_process_ids_pages_filters_and_sorts(self):
+    pages = [
+      installed_assets_pb2.ListInstalledAssetsResponse(
+        installed_assets=[
+          installed_asset("ai.intrinsic.omts.open_gripper"),
+          installed_asset("ai.intrinsic.omts.machine_tending"),
+          installed_asset("ai.intrinsic.omts.open_gripper"),
+          installed_asset(
+            "ai.intrinsic.omts_hmi",
+            asset_type_pb2.ASSET_TYPE_SERVICE,
+          ),
+          installed_asset(""),
+        ],
+        next_page_token="page-2",
+      ),
+      installed_assets_pb2.ListInstalledAssetsResponse(
+        installed_assets=[
+          installed_asset("ai.intrinsic.omts.close_gripper"),
+          installed_asset("ai.intrinsic.omts.machine_tending"),
+        ]
+      ),
+    ]
+    # Snapshot request fields at call time; the client reuses one mutable
+    # request proto across pages.
+    seen = []
+
+    def list_assets(request, timeout):
+      seen.append(
+        {
+          "page_token": request.page_token,
+          "asset_types": list(request.strict_filter.asset_types),
+          "view": request.view,
+          "timeout": timeout,
+        }
+      )
+      return pages[len(seen) - 1]
+
+    self.assets.ListInstalledAssets.side_effect = list_assets
+    self.assertEqual(
+      self.client.list_process_ids(),
+      [
+        "ai.intrinsic.omts.close_gripper",
+        "ai.intrinsic.omts.machine_tending",
+        "ai.intrinsic.omts.open_gripper",
+      ],
+    )
+    self.assertEqual(len(seen), 2)
+    for entry in seen:
+      self.assertEqual(
+        entry["asset_types"], [asset_type_pb2.ASSET_TYPE_PROCESS]
+      )
+      self.assertEqual(entry["view"], view_pb2.ASSET_VIEW_TYPE_BASIC)
+      self.assertIsInstance(entry["timeout"], float)
+    self.assertEqual(seen[0]["page_token"], "")
+    self.assertEqual(seen[1]["page_token"], "page-2")
+
+  def test_list_process_ids_rejects_repeated_page_token(self):
+    page = installed_assets_pb2.ListInstalledAssetsResponse(
+      next_page_token="same-token"
+    )
+    self.assets.ListInstalledAssets.return_value = page
+    with self.assertRaises(flowstate_client.HmiError) as caught:
+      self.client.list_process_ids()
+    self.assertEqual(caught.exception.status, 502)
+    self.assertEqual(
+      str(caught.exception), "Core repeated an installed asset page token."
+    )
+    self.assertEqual(self.assets.ListInstalledAssets.call_count, 2)
+
+  def test_list_process_ids_rpc_failure_and_timeout_propagate(self):
+    self.assets.ListInstalledAssets.side_effect = RpcFailure()
+    with self.assertRaises(grpc.RpcError):
+      self.client.list_process_ids()
+    self.assets.ListInstalledAssets.side_effect = None
+    self.assets.ListInstalledAssets.return_value = (
+      installed_assets_pb2.ListInstalledAssetsResponse(next_page_token="more")
+    )
+    with mock.patch.object(flowstate_client, "time") as clock:
+      clock.monotonic.side_effect = [0.0, 0.0, 10.0]
+      with self.assertRaises(flowstate_client.HmiError) as caught:
+        self.client.list_process_ids()
+    self.assertEqual(caught.exception.status, 503)
+    self.assertEqual(
+      str(caught.exception), "Timed out listing installed processes."
+    )
 
   def test_fractional_speed_and_nonpreset_values_reach_icon(self):
     for percent in (12.5, 7, 0, 100, -1, 101):

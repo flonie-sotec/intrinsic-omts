@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OMTS HMI</title>
+  <base href="./">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="masthead-brand">
+        <h1>OMTS HMI</h1>
+        <div class="brand-logos">
+          <img id="panel-logo" alt="" hidden>
+        </div>
+      </div>
+      <p id="connection" class="connection" role="status">Connecting to cell...</p>
+    </div>
+  </header>
+
+  <main>
+    <section id="process-panel" class="process panel" aria-labelledby="process-name">
+      <div class="process-state">
+        <h2 id="process-name" class="eyebrow">No process observed</h2>
+        <p id="process-state" role="status">Awaiting state</p>
+        <div class="status-feed" role="region" aria-label="Process feedback" tabindex="0">
+          <p id="process-errors" class="errors" role="alert"></p>
+          <p id="process-message" class="message" role="status"></p>
+          <p id="process-detail"></p>
+        </div>
+      </div>
+      <div class="stop-control">
+        <button id="stop" class="stop" type="button" aria-describedby="stop-note" disabled>Stop process</button>
+        <p id="stop-note">Not an emergency stop.</p>
+      </div>
+    </section>
+
+    <div id="actions" class="console">
+      <section class="actions tending-panel panel" aria-labelledby="tending-title">
+        <h2 id="tending-title">Tending</h2>
+        <div id="tending-actions" class="action-grid">
+          <span class="action-tooltip tending-action">
+            <button type="button" class="tending" data-process-id="ai.intrinsic.omts.machine_tending" aria-pressed="false" disabled>Machine tending</button>
+          </span>
+        </div>
+      </section>
+
+      <section class="actions panel" aria-labelledby="actions-title">
+        <h2 id="actions-title">Cell actions</h2>
+        <div id="cell-actions" class="action-grid">
+          <span class="action-tooltip">
+            <button type="button" data-process-id="ai.intrinsic.omts.open_cnc_door" aria-pressed="false" disabled>Open CNC Door</button>
+          </span>
+          <span class="action-tooltip">
+            <button type="button" data-process-id="ai.intrinsic.omts.close_cnc_door" aria-pressed="false" disabled>Close CNC Door</button>
+          </span>
+          <span class="action-tooltip">
+            <button type="button" data-process-id="ai.intrinsic.omts.open_vise" aria-pressed="false" disabled>Open Vise</button>
+          </span>
+          <span class="action-tooltip">
+            <button type="button" data-process-id="ai.intrinsic.omts.close_vise" aria-pressed="false" disabled>Close Vise</button>
+          </span>
+          <span class="action-tooltip">
+            <button type="button" data-process-id="ai.intrinsic.omts.open_gripper" aria-pressed="false" disabled>Open Gripper</button>
+          </span>
+          <span class="action-tooltip">
+            <button type="button" data-process-id="ai.intrinsic.omts.close_gripper" aria-pressed="false" disabled>Close Gripper</button>
+          </span>
+        </div>
+      </section>
+
+      <section class="icon panel" aria-labelledby="icon-title">
+        <h2 id="icon-title">ICON</h2>
+        <div class="speed-display">
+          <p class="eyebrow">Speed</p>
+          <p class="speed-reading"><span id="speed-value">--</span><span>%</span></p>
+        </div>
+        <div id="speeds" class="speed-buttons" aria-label="Speed presets">
+          <button type="button" data-percent="10" aria-pressed="false" disabled>10</button>
+          <button type="button" data-percent="25" aria-pressed="false" disabled>25</button>
+          <button type="button" data-percent="50" aria-pressed="false" disabled>50</button>
+          <button type="button" data-percent="75" aria-pressed="false" disabled>75</button>
+          <button type="button" data-percent="100" aria-pressed="false" disabled>100</button>
+        </div>
+        <div class="status-feed icon-feed" role="region" aria-label="ICON status and feedback" tabindex="0">
+          <p id="icon-status" class="hint">Unknown</p>
+          <p id="icon-message" class="message" role="status"></p>
+          <p id="icon-errors" class="errors" role="alert"></p>
+        </div>
+        <button id="clear-faults" class="clear-faults" type="button" disabled>
+          Clear ICON faults
+        </button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

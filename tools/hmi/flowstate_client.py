@@ -2,6 +2,7 @@
 
 import math
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any, cast
@@ -198,6 +199,36 @@ class FlowstateClient:
     except grpc.RpcError as error:
       result["errors"]["icon"] = error_message(error)
     return result
+
+  def list_process_ids(self) -> list[str]:
+    """Lists installed Process Asset IDs for panel enablement."""
+    request = installed_assets_pb2.ListInstalledAssetsRequest(
+      strict_filter=installed_assets_pb2.ListInstalledAssetsRequest.Filter(
+        asset_types=[asset_type_pb2.ASSET_TYPE_PROCESS]
+      ),
+      view=view_pb2.ASSET_VIEW_TYPE_BASIC,
+    )
+    deadline = time.monotonic() + RPC_TIMEOUT
+    process_ids: set[str] = set()
+    seen_tokens: set[str] = set()
+    while True:
+      remaining = deadline - time.monotonic()
+      if remaining <= 0:
+        raise HmiError("Timed out listing installed processes.", 503)
+      page = self._assets.ListInstalledAssets(request, timeout=remaining)
+      for asset in page.installed_assets:
+        if (
+          asset.metadata.asset_type == asset_type_pb2.ASSET_TYPE_PROCESS
+          and asset.name
+        ):
+          process_ids.add(asset.name)
+      token = page.next_page_token
+      if not token:
+        return sorted(process_ids)
+      if token in seen_tokens:
+        raise HmiError("Core repeated an installed asset page token.", 502)
+      seen_tokens.add(token)
+      request.page_token = token
 
   def execute(self, process_id: str) -> dict[str, str]:
     """Starts an installed Process Asset, replacing only a terminal run."""

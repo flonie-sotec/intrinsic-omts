@@ -25,9 +25,26 @@ py_library(
     ],
 )
 
+filegroup(
+    name = "panel_static",
+    srcs = [
+        "static/app.js",
+        "static/index.html",
+        "static/style.css",
+    ] + glob(
+        [
+            # buildifier: disable=constant-glob
+            "static/logo.png",
+            "static/logo.svg",
+        ],
+        allow_empty = True,
+    ),
+)
+
 py_library(
     name = "server_lib",
     srcs = ["server.py"],
+    data = [":panel_static"],
     deps = [
         ":flowstate_client",
         "@com_github_grpc_grpc//src/python/grpcio/grpc:grpcio",
