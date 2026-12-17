@@ -17,7 +17,7 @@ from google.protobuf.message import DecodeError
 from intrinsic.resources.proto import runtime_context_pb2
 
 from tools.hmi.flowstate_client import (
-  HmiClient,
+  FlowstateClient,
   HmiError,
   error_message,
   rpc_error_status,
@@ -25,7 +25,7 @@ from tools.hmi.flowstate_client import (
 
 
 def make_handler(
-  client: HmiClient, path_prefix: str = ""
+  client: FlowstateClient, path_prefix: str = ""
 ) -> type[BaseHTTPRequestHandler]:
   """Binds the API to a shared client, without frontend files or templates."""
 
@@ -197,7 +197,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.error(str(error))
   logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
   logging.warning("Unauthenticated HMI API: trusted cell LAN only.")
-  client = HmiClient(args.address)
+  client = FlowstateClient(args.address)
   try:
     with HmiHTTPServer(
       ("0.0.0.0", runtime.http_port), make_handler(client, path_prefix)

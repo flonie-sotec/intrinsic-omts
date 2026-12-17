@@ -17,7 +17,7 @@ from tools.hmi import flowstate_client, server
 class HmiServerTest(absltest.TestCase):
   def setUp(self):
     super().setUp()
-    self.client = mock.Mock(spec=flowstate_client.HmiClient)
+    self.client = mock.Mock(spec=flowstate_client.FlowstateClient)
     self.client.execute.return_value = {"name": "run"}
     self.client.set_speed.return_value = {"speed_percent": 12.5}
     self.client.get_state.return_value = {"operation": None}
@@ -128,7 +128,7 @@ class HmiStartupTest(absltest.TestCase):
       path.write_bytes(runtime.SerializeToString())
       with (
         mock.patch.dict(os.environ, {"INTRINSIC_RUNTIME_CONFIG": str(path)}),
-        mock.patch.object(server, "HmiClient") as constructor,
+        mock.patch.object(server, "FlowstateClient") as constructor,
         mock.patch.object(server, "HmiHTTPServer") as httpd,
         mock.patch.object(
           server, "make_handler", wraps=server.make_handler
@@ -168,7 +168,7 @@ class HmiStartupTest(absltest.TestCase):
             mock.patch.dict(
               os.environ, {"INTRINSIC_RUNTIME_CONFIG": str(path)}
             ),
-            mock.patch.object(server, "HmiClient") as constructor,
+            mock.patch.object(server, "FlowstateClient") as constructor,
             mock.patch.object(server, "HmiHTTPServer") as httpd,
             self.assertRaises(SystemExit) as caught,
           ):

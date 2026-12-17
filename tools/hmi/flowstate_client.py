@@ -69,7 +69,7 @@ def error_message(error: Exception) -> str:
   return str(error)
 
 
-class HmiClient:
+class FlowstateClient:
   """Uses Core state as truth, with a local non-queuing start/stop lock."""
 
   def __init__(self, address: str) -> None:

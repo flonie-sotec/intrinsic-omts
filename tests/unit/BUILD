@@ -5,8 +5,8 @@ load("//bazel:solution_manifest.bzl", "solution_manifest_only")
 package(default_visibility = ["//visibility:public"])
 
 py_test(
-    name = "test_hmi_client",
-    srcs = ["test_hmi_client.py"],
+    name = "test_hmi_flowstate_client",
+    srcs = ["test_hmi_flowstate_client.py"],
     deps = [
         "//tools/hmi:flowstate_client",
         "@com_github_grpc_grpc//src/python/grpcio/grpc:grpcio",

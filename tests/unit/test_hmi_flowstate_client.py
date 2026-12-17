@@ -34,7 +34,7 @@ def operation(state=run_metadata_pb2.RunMetadata.SUCCEEDED, done=True):
   return result
 
 
-class HmiClientTest(absltest.TestCase):
+class HmiFlowstateClientTest(absltest.TestCase):
   def setUp(self):
     super().setUp()
     with (
@@ -49,7 +49,7 @@ class HmiClientTest(absltest.TestCase):
         flowstate_client.service_pb2_grpc, "IconApiStub"
       ) as icon,
     ):
-      self.client = flowstate_client.HmiClient("core.example:80")
+      self.client = flowstate_client.FlowstateClient("core.example:80")
     self.addCleanup(self.client.close)
     self.assets = assets.return_value
     self.executive = executive.return_value
