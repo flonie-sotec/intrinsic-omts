@@ -217,7 +217,10 @@ byId("clear-faults").addEventListener("click", () => command(
 
 function initialize() {
   const logo = byId("panel-logo");
-  logo.addEventListener("load", () => { logo.hidden = false; });
+  logo.addEventListener("load", () => {
+    byId("panel-title").hidden = true;
+    logo.hidden = false;
+  });
   logo.addEventListener("error", () => {
     logo.src = new URL("logo.png", document.baseURI).href;
   }, { once: true });

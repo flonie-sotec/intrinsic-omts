@@ -44,11 +44,10 @@ h2 { font-size: 20px; line-height: 1.25; }
 }
 .masthead-brand { min-width: 0; }
 .masthead-brand h1 { color: var(--navy); font-size: clamp(16px, 3vw, 24px); }
-.brand-logos img:not([hidden]) {
+.masthead-brand img:not([hidden]) {
   display: block;
   max-width: 100%;
   max-height: 48px;
-  margin-top: 6px;
 }
 .eyebrow { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .connection {

@@ -207,30 +207,37 @@ test("panel controls start disabled in the HTML before JavaScript runs", () => {
   }
 });
 
-test("optional SVG logo loads from the panel base", () => {
+test("optional SVG logo loads from the panel base and replaces the title", () => {
   const baseURI = "http://panel.invalid/ext/services/hmi/";
   const ui = panel(baseURI);
   const logo = ui.element("panel-logo");
   assert.equal(logo.src, `${baseURI}logo.svg`);
   assert.equal(logo.hidden, true);
+  assert.equal(ui.element("panel-title").hidden, false);
   logo.dispatch("load");
   assert.equal(logo.hidden, false);
+  assert.equal(ui.element("panel-title").hidden, true);
 });
 
-test("optional logo falls back to PNG and stays hidden if neither loads", () => {
+test("optional logo falls back to PNG and leaves the title if neither loads", () => {
   const baseURI = "http://panel.invalid/ext/services/hmi/";
-  const pngLogo = panel(baseURI).element("panel-logo");
+  const pngUi = panel(baseURI);
+  const pngLogo = pngUi.element("panel-logo");
   pngLogo.dispatch("error");
   assert.equal(pngLogo.src, `${baseURI}logo.png`);
   assert.equal(pngLogo.hidden, true);
+  assert.equal(pngUi.element("panel-title").hidden, false);
   pngLogo.dispatch("load");
   assert.equal(pngLogo.hidden, false);
+  assert.equal(pngUi.element("panel-title").hidden, true);
 
-  const missingLogo = panel(baseURI).element("panel-logo");
+  const missingUi = panel(baseURI);
+  const missingLogo = missingUi.element("panel-logo");
   missingLogo.dispatch("error");
   assert.equal(missingLogo.src, `${baseURI}logo.png`);
   missingLogo.dispatch("error");
   assert.equal(missingLogo.hidden, true);
+  assert.equal(missingUi.element("panel-title").hidden, false);
 });
 
 test("Stop requires a known stoppable operation and no pending start/stop", () => {
