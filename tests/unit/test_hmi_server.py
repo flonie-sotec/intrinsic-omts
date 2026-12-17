@@ -21,6 +21,9 @@ class HmiServerTest(absltest.TestCase):
     self.client.execute.return_value = {"name": "run"}
     self.client.set_speed.return_value = {"speed_percent": 12.5}
     self.client.get_state.return_value = {"operation": None}
+    self.client.list_process_ids.return_value = [
+      "ai.intrinsic.omts.open_gripper"
+    ]
     self.httpd = server.HmiHTTPServer(
       ("127.0.0.1", 0),
       server.make_handler(self.client, "/ext/services/hmi/"),
@@ -35,7 +38,7 @@ class HmiServerTest(absltest.TestCase):
     self.thread.join(timeout=5)
     self.assertFalse(self.thread.is_alive())
 
-  def request(self, method, path, body=None, headers=None):
+  def request_raw(self, method, path, body=None, headers=None):
     connection = http.client.HTTPConnection(
       *self.httpd.server_address, timeout=5
     )
@@ -47,9 +50,102 @@ class HmiServerTest(absltest.TestCase):
         headers={"Content-Type": "application/json"} | (headers or {}),
       )
       response = connection.getresponse()
-      return response.status, json.loads(response.read())
+      payload = response.read()
+      return response.status, dict(response.getheaders()), payload
     finally:
       connection.close()
+
+  def request(self, method, path, body=None, headers=None):
+    status, _, payload = self.request_raw(method, path, body, headers)
+    return status, json.loads(payload)
+
+  def test_panel_assets_served_at_root_and_prefix(self):
+    status, headers, body = self.request_raw("GET", "/ext/services/hmi/")
+    self.assertEqual(status, 200)
+    self.assertTrue(headers["Content-Type"].startswith("text/html"), headers)
+    self.assertIn(b"OMTS HMI", body)
+    self.assertIn(b"data-process-id", body)
+    self.assertIn(b'id="process-state"', body)
+
+    status, headers, body = self.request_raw("GET", "/")
+    self.assertEqual(status, 200)
+    self.assertTrue(headers["Content-Type"].startswith("text/html"))
+    # Ingress forwards the slashless URL as "/", not the bare prefix below.
+    self.assertIn(b'<base href="/ext/services/hmi/">', body)
+
+    for route, filename, mime in (
+      ("/ext/services/hmi/style.css", "style.css", "text/css"),
+      ("/style.css", "style.css", "text/css"),
+      ("/ext/services/hmi/app.js", "app.js", "text/javascript"),
+      ("/app.js", "app.js", "text/javascript"),
+    ):
+      with self.subTest(route=route):
+        status, headers, body = self.request_raw("GET", route)
+        self.assertEqual(status, 200)
+        self.assertTrue(headers["Content-Type"].startswith(mime))
+        self.assertEqual(body, (server._STATIC_DIR / filename).read_bytes())
+
+  def test_bare_prefix_redirects_to_slash(self):
+    status, headers, body = self.request_raw("GET", "/ext/services/hmi")
+    self.assertEqual(status, 308)
+    self.assertEqual(headers["Location"], "/ext/services/hmi/")
+    self.assertEqual(body, b"")
+
+  def test_missing_static_files_return_json_404(self):
+    with tempfile.TemporaryDirectory() as directory:
+      with mock.patch.object(server, "_STATIC_DIR", Path(directory)):
+        for route in (
+          "/",
+          "/app.js",
+          "/style.css",
+          "/logo.svg",
+          "/logo.png",
+        ):
+          with self.subTest(route=route):
+            status, _, payload = self.request_raw("GET", route)
+            self.assertEqual(status, 404)
+            self.assertEqual(json.loads(payload), {"error": "Not found."})
+
+  def test_unlisted_paths_and_config_route_are_404(self):
+    for route in (
+      "/missing.txt",
+      "/ext/services/hmi/missing.txt",
+      "/api/config",
+      "/ext/services/hmi/api/config",
+    ):
+      with self.subTest(route=route):
+        self.assertEqual(self.request("GET", route)[0], 404)
+
+  def test_prefixed_api_routes_delegate(self):
+    self.assertEqual(
+      self.request("GET", "/ext/services/hmi/api/state"),
+      (200, {"operation": None}),
+    )
+    self.assertEqual(
+      self.request("GET", "/ext/services/hmi/api/processes"),
+      (
+        200,
+        {"process_ids": ["ai.intrinsic.omts.open_gripper"]},
+      ),
+    )
+    self.client.get_state.assert_called_once_with()
+    self.client.list_process_ids.assert_called_once_with()
+    self.assertEqual(
+      self.request("GET", "/api/processes"),
+      (
+        200,
+        {"process_ids": ["ai.intrinsic.omts.open_gripper"]},
+      ),
+    )
+    self.assertEqual(
+      self.request(
+        "POST",
+        "/ext/services/hmi/api/execute",
+        {"process_id": "example.cell.process"},
+      ),
+      (200, {"name": "run"}),
+    )
+    self.client.execute.assert_called_once_with("example.cell.process")
 
   def test_execute_accepts_process_id_not_legacy_action(self):
     status, response = self.request(
@@ -72,15 +168,6 @@ class HmiServerTest(absltest.TestCase):
       with self.subTest(body=body):
         self.assertEqual(self.request("POST", "/api/speed", body)[0], 400)
     self.assertEqual(self.client.set_speed.call_count, 1)
-
-  def test_removed_config_route_and_ingress_api_location(self):
-    self.assertEqual(self.request("GET", "/api/config")[0], 404)
-    self.assertEqual(
-      self.request("GET", "/")[1]["api"], "/ext/services/hmi/api"
-    )
-    self.assertEqual(
-      self.request("GET", "/api/state"), (200, {"operation": None})
-    )
 
   def test_stop_conflict_and_speed_failure_codes(self):
     self.client.stop.side_effect = flowstate_client.HmiError(
@@ -156,6 +243,27 @@ class HmiStartupTest(absltest.TestCase):
       ).SerializeToString(),
       "invalid_prefix": runtime_context_pb2.RuntimeContext(
         http_port=9091, http_path_prefix="relative"
+      ).SerializeToString(),
+      "protocol_relative_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="//evil.example"
+      ).SerializeToString(),
+      "spaced_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="/ext services/hmi"
+      ).SerializeToString(),
+      "backslash_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="/ext\\services/hmi"
+      ).SerializeToString(),
+      "query_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="/ext?services/hmi"
+      ).SerializeToString(),
+      "fragment_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="/ext#services/hmi"
+      ).SerializeToString(),
+      "dot_segment_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="/ext/../hmi"
+      ).SerializeToString(),
+      "double_slash_prefix": runtime_context_pb2.RuntimeContext(
+        http_port=9091, http_path_prefix="/ext//hmi"
       ).SerializeToString(),
     }
     with tempfile.TemporaryDirectory() as directory:

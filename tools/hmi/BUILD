@@ -1,3 +1,4 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@intrinsic-core//bazel:python.bzl", "py_binary", "py_library")
 load("@intrinsic-core//bazel:python_oci_image.bzl", "python_oci_image")
 load("@intrinsic-core//intrinsic_sdk/intrinsic/assets/services/build_defs:services.bzl", "intrinsic_service")
@@ -25,9 +26,33 @@ py_library(
     ],
 )
 
+filegroup(
+    name = "panel_static",
+    srcs = [
+        "static/app.js",
+        "static/index.html",
+        "static/style.css",
+    ] + glob(
+        [
+            # buildifier: disable=constant-glob
+            "static/logo.png",
+            "static/logo.svg",
+        ],
+        allow_empty = True,
+    ),
+)
+
+js_library(
+    name = "hmi_frontend_test_assets",
+    testonly = True,
+    data = [":panel_static"],
+    visibility = ["//tests/unit:__pkg__"],
+)
+
 py_library(
     name = "server_lib",
     srcs = ["server.py"],
+    data = [":panel_static"],
     deps = [
         ":flowstate_client",
         "@com_github_grpc_grpc//src/python/grpcio/grpc:grpcio",

@@ -6,7 +6,7 @@ metadata {
     package: "ai.intrinsic"
     name: "omts_hmi"
   }
-  display_name: "OMTS HMI API"
+  display_name: "OMTS HMI"
   vendor { display_name: "Intrinsic" }
 }
 service_def {
