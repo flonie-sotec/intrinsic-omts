@@ -1,8 +1,17 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("@com_google_protobuf//bazel:py_proto_library.bzl", "py_proto_library")
 load("@intrinsic-core//bazel:python.bzl", "py_test")
 load("//bazel:solution_manifest.bzl", "solution_manifest_only")
 
 package(default_visibility = ["//visibility:public"])
+
+js_test(
+    name = "test_hmi_frontend",
+    size = "small",
+    data = ["//tools/hmi:hmi_frontend_test_assets"],
+    entry_point = "test_hmi_frontend.cjs",
+    node_options = ["--test"],
+)
 
 py_test(
     name = "test_hmi_flowstate_client",

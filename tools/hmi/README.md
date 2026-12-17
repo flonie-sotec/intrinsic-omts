@@ -1,7 +1,13 @@
 # HMI Service (`tools/hmi/`)
 
-Serves the OMTS HMI web panel and its HTTP/JSON API for running installed
+Serves the OMTS HMI frontend and its HTTP/JSON API for running installed
 Process Assets and controlling ICON.
+
+## Frontend Tests
+
+Run `bazel test //tests/unit:test_hmi_frontend` from the repository root.
+The suite also runs with `bazel test //tests/...`. It uses Bazel's Node.js
+toolchain and needs no browser, deployed HMI, or robot.
 
 ## Deploy
 

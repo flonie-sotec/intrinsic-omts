@@ -6,8 +6,8 @@ teleoperation, pose teaching, hardware I/O testing, and code formatting/linting.
 ## Tool Subpackages
 
 The Intrinsic-hosted [HMI service](hmi/README.md)
-(`//tools/hmi:hmi_service`) serves the OMTS HMI web panel and an HTTP/JSON API
-for published Process Assets and ICON operator controls. The panel enables
+(`//tools/hmi:hmi_service`) serves the OMTS HMI frontend and an HTTP/JSON API
+for published Process Assets and ICON operator controls. The HMI enables
 its fixed OMTS action buttons only for Process Assets reported installed by
 the catalog; the API itself accepts any installed Process Asset ID directly,
 without a publisher-code dependency. Sideload it with `./tools/hmi/deploy.sh --create`; omit `--create`

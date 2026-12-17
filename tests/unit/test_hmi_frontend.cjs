@@ -177,7 +177,7 @@ function mockApi(ui, observed, commands = {}, processIds = ALL_PROCESS_IDS) {
   };
 }
 
-test("panel controls start disabled in the HTML before JavaScript runs", () => {
+test("HMI controls start disabled in the HTML before JavaScript runs", () => {
   const stop = html.match(/<button\b[^>]*\bid="stop"[^>]*>/)?.[0];
   assert.ok(stop);
   assert.match(stop, /\bdisabled\b/);
@@ -553,7 +553,7 @@ test("speed and ICON readiness fail independently", () => {
   assert.equal(current.connection, "Cell connected");
 });
 
-test("panel requests stay under the ingress prefix", async () => {
+test("HMI requests stay under the ingress prefix", async () => {
   const ui = panel("http://panel.invalid/ext/services/hmi/");
   const requests = [];
   ui.context.fetch = (url, options) => {

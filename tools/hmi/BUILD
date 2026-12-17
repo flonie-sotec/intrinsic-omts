@@ -1,3 +1,4 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@intrinsic-core//bazel:python.bzl", "py_binary", "py_library")
 load("@intrinsic-core//bazel:python_oci_image.bzl", "python_oci_image")
 load("@intrinsic-core//intrinsic_sdk/intrinsic/assets/services/build_defs:services.bzl", "intrinsic_service")
@@ -39,6 +40,13 @@ filegroup(
         ],
         allow_empty = True,
     ),
+)
+
+js_library(
+    name = "hmi_frontend_test_assets",
+    testonly = True,
+    data = [":panel_static"],
+    visibility = ["//tests/unit:__pkg__"],
 )
 
 py_library(
